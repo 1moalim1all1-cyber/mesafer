@@ -1,0 +1,131 @@
+rules_version = '2';
+
+// MOSAFER — Firestore Security Rules (RBAC)
+// Works entirely on the Spark (free) plan — no Cloud Functions required.
+// The role lives on the user's own account document, which only the
+// account owner or an admin can write to, and role escalation is blocked
+// below (a user can never set their own role to 'admin').
+
+function isSignedIn() {
+  return request.auth != null;
+}
+
+function myUid() {
+  return request.auth.uid;
+}
+
+function myAccount() {
+  return get(/databases/$(database)/documents/accounts/$(myUid())).data;
+}
+
+function myRole() {
+  return isSignedIn() ? myAccount().role : null;
+}
+
+function isAdmin() {
+  return isSignedIn() && myRole() == 'admin';
+}
+
+function isSupport() {
+  return isSignedIn() && (myRole() == 'admin' || myRole() == 'support');
+}
+
+function isOwner(uid) {
+  return isSignedIn() && myUid() == uid;
+}
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---- accounts/{uid} : one doc per user, role lives here ----
+    match /accounts/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid)
+                    && request.resource.data.role in ['user', 'driver', 'merchant']
+                    // no one can self-register as admin/support
+                    && request.resource.data.uid == uid;
+      allow update: if isAdmin()
+                    || (isOwner(uid)
+                        // owners can edit their own profile but NEVER their role
+                        && request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin();
+    }
+
+    // ---- driver_documents/{uid} : sensitive, admin + owner only ----
+    match /driver_documents/{uid} {
+      allow read: if isOwner(uid) || isSupport();
+      allow write: if isOwner(uid) || isAdmin();
+    }
+
+    // ---- vehicles/{vehicleId} ----
+    match /vehicles/{vehicleId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin()
+                   || (isSignedIn() && resource == null
+                       && request.resource.data.driverId == myUid());
+      allow update, delete: if isAdmin()
+                   || (isSignedIn() && resource.data.driverId == myUid());
+    }
+
+    // ---- trips/{tripId} : rider and assigned driver can read/update their own ----
+    match /trips/{tripId} {
+      allow create: if isSignedIn() && request.resource.data.riderId == myUid();
+      allow read: if isAdmin() || isSupport()
+                  || (isSignedIn() &&
+                      (resource.data.riderId == myUid() || resource.data.driverId == myUid()));
+      allow update: if isAdmin()
+                    || (isSignedIn() &&
+                        (resource.data.riderId == myUid() || resource.data.driverId == myUid())
+                        // status transitions are validated client/service-side against
+                        // the trip state machine; rules only gate *who* can touch the doc
+                       );
+      allow delete: if isAdmin();
+    }
+
+    // ---- stores/{storeId} & products ----
+    match /stores/{storeId} {
+      allow read: if true; // public catalog
+      allow write: if isAdmin()
+                   || (isSignedIn() && resource != null && resource.data.merchantId == myUid())
+                   || (isSignedIn() && resource == null && request.resource.data.merchantId == myUid());
+    }
+
+    match /stores/{storeId}/products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin() ||
+                   (isSignedIn() &&
+                    get(/databases/$(database)/documents/stores/$(storeId)).data.merchantId == myUid());
+    }
+
+    // ---- settings/{country} : pricing, commission, countries/cities config ----
+    match /settings/{docId} {
+      allow read: if true;   // needed client-side to compute estimated fares
+      allow write: if isAdmin();
+    }
+
+    // ---- pricing_configs/{id} : per country/city/vehicleType fare rules ----
+    match /pricing_configs/{configId} {
+      allow read: if true;   // needed client-side to show estimated fares before booking
+      allow write: if isAdmin();
+    }
+
+    // ---- support_tickets/{ticketId} ----
+    match /support_tickets/{ticketId} {
+      allow create: if isSignedIn() && request.resource.data.userId == myUid();
+      allow read, update: if isSupport()
+                    || (isSignedIn() && resource.data.userId == myUid());
+    }
+
+    // ---- audit_logs/{logId} : admin-only, write happens from trusted client actions ----
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isSupport();
+      allow update, delete: if false; // logs are append-only, even for admins
+    }
+
+    // Default-deny anything not explicitly listed above.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

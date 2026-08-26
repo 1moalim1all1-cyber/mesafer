@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>مسافر | MOSAFER</title>
+    <script>
+      // GitHub Pages has no server-side rewrites, so a hard refresh or a
+      // shared link to a deep route (e.g. /admin/drivers) 404s by default.
+      // This encodes the real path into a query string and redirects to
+      // index.html, which decodes it back via history.replaceState before
+      // React Router ever sees the URL. See: rafgraph/spa-github-pages
+      var segmentCount = 0; // path segments to keep before the app's base (0 = repo root site)
+      var l = window.location;
+      l.replace(
+        l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
+        l.pathname.split('/').slice(0, 1 + segmentCount).join('/') + '/?/' +
+        l.pathname.slice(1).split('/').slice(segmentCount).join('/').replace(/&/g, '~and~') +
+        (l.search ? '&' + l.search.slice(1).replace(/&/g, '~and~') : '') +
+        l.hash
+      );
+    </script>
+  </head>
+  <body></body>
+</html>
