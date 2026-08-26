@@ -43,11 +43,15 @@ service cloud.firestore {
       allow create: if isOwner(uid)
                     && request.resource.data.role in ['user', 'driver', 'merchant']
                     // no one can self-register as admin/support
-                    && request.resource.data.uid == uid;
+                    && request.resource.data.uid == uid
+                    // phone starts unverified — only admin flips this via review
+                    && request.resource.data.phoneVerified == false;
       allow update: if isAdmin()
                     || (isOwner(uid)
-                        // owners can edit their own profile but NEVER their role
-                        && request.resource.data.role == resource.data.role);
+                        // owners can edit their own profile but NEVER their
+                        // role or phoneVerified — both are admin-only flags
+                        && request.resource.data.role == resource.data.role
+                        && request.resource.data.phoneVerified == resource.data.phoneVerified);
       allow delete: if isAdmin();
     }
 
@@ -107,6 +111,19 @@ service cloud.firestore {
     match /pricing_configs/{configId} {
       allow read: if true;   // needed client-side to show estimated fares before booking
       allow write: if isAdmin();
+    }
+
+    // ---- phone_verifications/{id} : manual WhatsApp OTP review queue ----
+    match /phone_verifications/{requestId} {
+      allow create: if isSignedIn() && request.resource.data.uid == myUid();
+      allow read: if isAdmin() || isSupport()
+                  || (isSignedIn() && resource.data.uid == myUid());
+      // Status can only move pending_whatsapp -> verified/rejected, and only
+      // an admin/support agent can make that call (never the requester).
+      allow update: if isSupport()
+                    && resource.data.status == 'pending_whatsapp'
+                    && request.resource.data.status in ['verified', 'rejected'];
+      allow delete: if isAdmin();
     }
 
     // ---- support_tickets/{ticketId} ----

@@ -4,9 +4,9 @@ import { useAuth } from '../contexts/AuthContext';
 import type { RiderProfile, DriverProfile, MerchantProfile } from '../types/roles';
 
 type RegisterInput =
-  | (Omit<RiderProfile, 'uid' | 'createdAt' | 'updatedAt' | 'isActive' | 'walletBalance' | 'referralCode'>)
-  | (Omit<DriverProfile, 'uid' | 'createdAt' | 'updatedAt' | 'isActive' | 'status' | 'rating' | 'ratingCount' | 'walletBalance'>)
-  | (Omit<MerchantProfile, 'uid' | 'createdAt' | 'updatedAt' | 'isActive'>);
+  | (Omit<RiderProfile, 'uid' | 'createdAt' | 'updatedAt' | 'isActive' | 'walletBalance' | 'referralCode' | 'phoneVerified'>)
+  | (Omit<DriverProfile, 'uid' | 'createdAt' | 'updatedAt' | 'isActive' | 'status' | 'rating' | 'ratingCount' | 'walletBalance' | 'phoneVerified'>)
+  | (Omit<MerchantProfile, 'uid' | 'createdAt' | 'updatedAt' | 'isActive' | 'phoneVerified'>);
 
 /**
  * Creates the accounts/{uid} doc right after Firebase Auth sign-up.
@@ -24,6 +24,7 @@ export function useRegisterAccount() {
       ...input,
       uid: firebaseUser.uid,
       isActive: true,
+      phoneVerified: false, // flipped only by admin, via reviewPhoneVerification
       createdAt: Date.now(),
       updatedAt: Date.now(),
     };

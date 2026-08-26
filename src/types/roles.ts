@@ -17,6 +17,7 @@ export interface BaseAccount {
   uid: string;                // Firebase Auth UID (source of truth)
   role: UserRole;
   phone: string;               // E.164, e.g. +201234567890
+  phoneVerified: boolean;      // true only after admin confirms the WhatsApp OTP match
   email?: string;
   name: string;
   photoUrl?: string;
@@ -67,3 +68,22 @@ export type AnyProfile =
   | DriverProfile
   | MerchantProfile
   | AdminProfile;
+
+export type PhoneVerificationStatus = 'pending_whatsapp' | 'verified' | 'rejected';
+
+/**
+ * One doc per verification attempt (not per user — a user can retry if
+ * the first code expires or gets rejected). Admin matches the code shown
+ * here against what actually arrived in the business WhatsApp inbox.
+ */
+export interface PhoneVerificationRequest {
+  id: string;
+  uid: string;
+  name: string;
+  phone: string;
+  code: string;              // 6-digit code the user was asked to send
+  status: PhoneVerificationStatus;
+  createdAt: number;
+  reviewedAt?: number;
+  reviewedBy?: string;
+}

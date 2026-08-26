@@ -75,7 +75,7 @@ export default function DriverRegistration() {
         isOnline: false,
         commissionPct: 0, // resolved server-side from settings once approved
       });
-      navigate('/driver/documents');
+      navigate('/verify-phone');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'فشل التسجيل، حاول تاني');
     } finally {

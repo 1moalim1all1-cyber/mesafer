@@ -38,6 +38,7 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           VITE_CLOUDINARY_CLOUD_NAME: ${{ secrets.VITE_CLOUDINARY_CLOUD_NAME }}
           VITE_CLOUDINARY_UPLOAD_PRESET: ${{ secrets.VITE_CLOUDINARY_UPLOAD_PRESET }}
+          VITE_WHATSAPP_BUSINESS_NUMBER: ${{ secrets.VITE_WHATSAPP_BUSINESS_NUMBER }}
 
       - uses: actions/upload-pages-artifact@v3
         with:

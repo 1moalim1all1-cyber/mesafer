@@ -4,14 +4,17 @@ import { RoleGuard } from './components/RoleGuard';
 
 import Login from './pages/Login';
 import Onboarding from './pages/Onboarding';
+import RiderRegistration from './pages/RiderRegistration';
 import DriverRegistration from './pages/DriverRegistration';
 import DriverDocumentUpload from './pages/DriverDocumentUpload';
 import DriverPendingApproval from './pages/DriverPendingApproval';
+import VerifyPhone from './pages/VerifyPhone';
 
 import AdminDashboard from './pages/admin/AdminDashboard';
 import DriverApprovals from './pages/admin/DriverApprovals';
 import DriverDetail from './pages/admin/DriverDetail';
 import PricingSettings from './pages/admin/PricingSettings';
+import PhoneVerifications from './pages/admin/PhoneVerifications';
 
 /** Placeholder rider home — replace with the real ride-booking screen later. */
 function RiderHome() {
@@ -45,11 +48,12 @@ function DriverHome() {
 }
 
 function RootRedirect() {
-  const { firebaseUser, role, loading, needsOnboarding } = useAuth();
+  const { firebaseUser, profile, role, loading, needsOnboarding } = useAuth();
   if (loading) return null;
   if (!firebaseUser) return <Navigate to="/login" replace />;
   if (needsOnboarding) return <Navigate to="/onboarding" replace />;
   if (role === 'admin' || role === 'support') return <Navigate to="/admin" replace />;
+  if (profile && !profile.phoneVerified) return <Navigate to="/verify-phone" replace />;
   if (role === 'driver') return <Navigate to="/driver/pending-approval" replace />;
   return <RiderHome />;
 }
@@ -60,6 +64,17 @@ export default function App() {
       <Route path="/" element={<RootRedirect />} />
       <Route path="/login" element={<Login />} />
       <Route path="/onboarding" element={<Onboarding />} />
+      <Route
+        path="/verify-phone"
+        element={
+          <RoleGuard allow={['user', 'driver', 'merchant']}>
+            <VerifyPhone />
+          </RoleGuard>
+        }
+      />
+
+      {/* ---- Rider onboarding ---- */}
+      <Route path="/rider/register" element={<RiderRegistration />} />
 
       {/* ---- Driver onboarding ---- */}
       <Route path="/driver/register" element={<DriverRegistration />} />
@@ -118,6 +133,14 @@ export default function App() {
         element={
           <RoleGuard allow={['admin']}>
             <PricingSettings />
+          </RoleGuard>
+        }
+      />
+      <Route
+        path="/admin/phone-verifications"
+        element={
+          <RoleGuard allow={['admin', 'support']}>
+            <PhoneVerifications />
           </RoleGuard>
         }
       />
